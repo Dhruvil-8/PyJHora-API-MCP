@@ -89,7 +89,7 @@ async def search_city(query: str, limit: int = 5) -> list[dict[str, Any]]:
     last_exc = None
     for _attempt in range(2):
         try:
-            async with httpx.AsyncClient(timeout=5.0, headers={"User-Agent": _USER_AGENT}) as client:
+            async with httpx.AsyncClient(timeout=10.0, headers={"User-Agent": _USER_AGENT}) as client:
                 resp = await client.get(PHOTON_URL, params={"q": query, "limit": max(1, min(limit, 10)), "lang": "en"})
                 resp.raise_for_status()
                 data = resp.json()
@@ -97,7 +97,7 @@ async def search_city(query: str, limit: int = 5) -> list[dict[str, Any]]:
         except Exception as e:  # transient network/DNS hiccups: one retry
             last_exc = e
     if data is None:
-        raise last_exc  # type: ignore[misc]
+        raise RuntimeError(f"Photon lookup failed ({type(last_exc).__name__})") from last_exc
     results = [r for r in (normalize_feature(f) for f in data.get("features", [])) if r]
     _cache[key] = (time.time(), results)
     if len(_cache) > 512:  # bound memory

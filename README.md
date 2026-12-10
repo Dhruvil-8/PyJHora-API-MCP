@@ -127,7 +127,8 @@ Everything outside `jhora/` is ours (`app/`, by Dhruvil-8):
 4. Data pruning: monthly ephemeris files (`semom*`/`seplm*`) and offline GeoNames databases excluded — verified locally that the century files (`semo_*`/`sepl_*`, tracked in Git LFS) suffice, including Horoscope init and sunrise/moonrise paths; asteroid (`seas*`) files excluded (unused).
 
 ## MCP usage
-Point any MCP client at `https://dhruvil8-pyjhora.hf.space/mcp`. Tools mirror the REST
+Point any MCP client at `https://dhruvil8-pyjhora.hf.space/mcp/`
+(trailing slash is canonical; `/mcp` redirects there). Tools mirror the REST
 surface: `calculate_full_chart`, `get_dasha_periods`, `calculate_transits`,
 `get_tajaka_annual_chart`, `get_next_eclipse`, `match_compatibility`,
 `get_panchanga`, `get_strengths`, `get_sphutas`, `get_doshas`, `get_argala`,
