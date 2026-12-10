@@ -714,7 +714,7 @@ def transits_at(birth: dict, profile: dict, at_date: str, at_time: str, at_tz_ho
 
 def tajaka_annual(birth: dict, profile: dict, target_year: int):
     with COMPUTE_LOCK:
-        setup_profile(profile)
+        ctx_profile = setup_profile(profile)
         dob, tob, place, jd_local, jd_utc, tz = _birth_context(birth)
         from jhora.horoscope.transit import tajaka
 
@@ -728,16 +728,32 @@ def tajaka_annual(birth: dict, profile: dict, target_year: int):
         positions, pravesh = tajaka.annual_chart(jd_local, place, years=years)
         lagna_entry = next(p for p in positions if p[0] == "L")
         lagna_sign = S.SIGN_CODES[int(lagna_entry[1][0])]
+        # Retrograde at the varsha-pravesh moment (speed sign via Swiss Eph).
+        jd_pravesh_utc = None
+        try:
+            (py_, pm_, pd_), ptime = pravesh
+            ph, pmi, ps = [int(x) for x in str(ptime).split(":")][:3]
+            jd_pravesh_utc = utils.julian_day_number(drik.Date(int(py_), int(pm_), int(pd_)), (ph, pmi, ps)) - tz / 24.0
+        except Exception:
+            jd_pravesh_utc = None
         planets = []
         for entry in positions:
             if entry[0] == "L":
                 continue
             rasi_i, deg = entry[1]
             sc = S.SIGN_CODES[int(rasi_i)]
-            planets.append({"name": PLANETS[int(entry[0])], "sign": sc,
-                            "sign_degree": round(float(deg), 6),
-                            "full_degree": round(S.longitude_of(sc, float(deg)), 6),
-                            "house_from_annual_lagna": S.house_from(sc, lagna_sign)})
+            rec = {"name": PLANETS[int(entry[0])], "sign": sc,
+                   "sign_degree": round(float(deg), 6),
+                   "full_degree": round(S.longitude_of(sc, float(deg)), 6),
+                   "house_from_annual_lagna": S.house_from(sc, lagna_sign)}
+            pname = PLANETS[int(entry[0])]
+            if pname in ("Rahu", "Ketu"):
+                rec["retrograde"] = True
+            elif jd_pravesh_utc is not None:
+                spd = _speed(jd_pravesh_utc, _CONST_BY_NAME[pname], ctx_profile["_tropical"])
+                if spd is not None:
+                    rec["retrograde"] = spd < 0
+            planets.append(rec)
         out = {"target_year": target_year, "varsha_pravesh_local": list(pravesh) if pravesh else None,
                "annual_lagna": {"sign": lagna_sign, "sign_degree": round(float(lagna_entry[1][1]), 6),
                                 "longitude_deg": round(S.longitude_of(lagna_sign, float(lagna_entry[1][1])), 6)},
@@ -781,7 +797,9 @@ def tajaka_annual(birth: dict, profile: dict, target_year: int):
                 if fn is None:
                     continue
                 try:
-                    pairs = fn(positions)
+                    # PyJHora triple-checkers print debug lines to stdout; keep logs clean.
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        pairs = fn(positions)
                 except Exception:
                     continue
                 if pairs:
@@ -1174,7 +1192,8 @@ def yogas_block(birth: dict, profile: dict):
     with COMPUTE_LOCK:
         setup_profile(profile)
         h, dob, tob, place = _horoscope_instance(birth)
-        info = h.get_ava_saha_yoga_info_for_chart(h.julian_day, place)
+        with contextlib.redirect_stdout(io.StringIO()):
+            info = h.get_ava_saha_yoga_info_for_chart(h.julian_day, place)
         return {"yogas_engine_raw": _json_safe(info),
                 "note": "Engine yoga identifications (PyJHora). Verify against placements before interpreting; engine descriptions are not used as evidence by the skill."}
 
