@@ -165,6 +165,27 @@ or call the REST endpoints from an adapter script and map responses into
   suppressed unless `LOG_LEVEL=DEBUG`. Only warnings/errors reach the
   Space logs — set `LOG_LEVEL=DEBUG` in Space secrets when debugging.
 
+## Privacy
+
+- **What we receive:** only what you (or your agent, with your consent) send to
+  compute a response — birth date/time, place name or latitude/longitude,
+  timezone offset, and calculation profile. Place search (`search_city`)
+  sends only the place-name query to Photon (`photon.komoot.io`, OpenStreetMap
+  contributors) to resolve coordinates.
+- **Storage:** none persistent. There is no database and nothing is written
+  to disk. Identical requests are cached in memory only (max 512 entries,
+  expiring after 1 hour, cleared on restart) to save compute.
+- **Logs:** access logging is disabled, so request URLs (including
+  `/search_city?q=…`) are not recorded; application logging is warning-level
+  and birth data is never logged. Your IP address is held in memory only for
+  rate limiting and temporary bans.
+- **No accounts, cookies, or tracking.** The optional API-key gate is an
+  operator abuse-control switch, not user tracking.
+- **Platform note:** requests transit Hugging Face infrastructure; the
+  platform's own logging/retention is outside this service's control. Please
+  don't send data you wouldn't share with any public web service — self-host
+  the open-source code for sensitive or production use.
+
 ## Fair use & abuse protection
 This is a **free public calculation service** (Hugging Face CPU-basic tier),
 for **personal and educational use**. Commercial, bulk-scraping or abusive
