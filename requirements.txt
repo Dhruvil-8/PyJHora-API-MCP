@@ -7,3 +7,9 @@ numpy>=2.0
 pytz>=2024.1
 timezonefinder>=6.5
 tzdata>=2024.1
+# PyJHora core imports these at module top level (jhora/utils.py)
+geocoder>=1.38,<2
+geopy>=2.4,<3
+requests>=2.32
+python-dateutil>=2.8
+setuptools>=69

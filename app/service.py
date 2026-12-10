@@ -164,7 +164,9 @@ def _planet_record(name, longitude, ctx, sun_longitude, lagna_sign):
         if spd is not None:
             rec["speed"] = spd
             rec["retrograde"] = spd < 0
-    if name not in ("Rahu", "Ketu") and sun_longitude is not None:
+    if name == "Sun":
+        rec["combust"] = False  # the Sun itself is never "combust"
+    elif name not in ("Rahu", "Ketu") and sun_longitude is not None:
         rec["combust"] = S.is_combust(name, longitude, sun_longitude)
     return rec
 
