@@ -179,7 +179,10 @@ def _planet_record(name, longitude, ctx, sun_longitude, lagna_sign):
     return rec
 
 
-def chart_core(birth: dict, profile: dict, varga_factors=(9, 10)):
+ALL_VARGAS = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 20, 24, 27, 30, 40, 45, 60)
+
+
+def chart_core(birth: dict, profile: dict, varga_factors=ALL_VARGAS):
     """Locked compute: returns (result_dict, ctx). Caller must hold lock via wrapper."""
     ctx_profile = setup_profile(profile)
     dob, tob, place, jd_local, jd_utc, tz = _birth_context(birth)
@@ -207,12 +210,13 @@ def chart_core(birth: dict, profile: dict, varga_factors=(9, 10)):
     for factor in varga_factors:
         if factor == 1:
             continue
-        l_rasi, l_deg = drik.dasavarga_from_long(lagna_long, divisional_chart_factor=factor)
-        l_sign = S.SIGN_CODES[int(l_rasi)]
+        # PVR Ch.6 per-varga starting-sign rules (serializers.varga_sign);
+        # PyJHora's generic dasavarga_from_long does not implement the
+        # special D2/D3/D4/D5/D10/D12/D30 rules.
+        l_sign, l_deg = S.varga_sign(lagna_long, factor)
         vplanets = []
         for name in PLANETS:
-            rasi_i, deg_in = drik.dasavarga_from_long(longs[name], divisional_chart_factor=factor)
-            sc = S.SIGN_CODES[int(rasi_i)]
+            sc, deg_in = S.varga_sign(longs[name], factor)
             vplanets.append({
                 "name": name, "sign": sc, "sign_degree": round(float(deg_in), 6),
                 "full_degree": round(S.longitude_of(sc, float(deg_in)), 6),

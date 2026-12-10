@@ -104,6 +104,81 @@ def house_from(sign_code_str: str, lagna_sign: str) -> int:
     return (SIGN_CODES.index(sign_code_str) - SIGN_CODES.index(lagna_sign)) % 12 + 1
 
 
+# --- Divisional (varga) sign computation following PVR Narasimha Rao,
+#     Vedic Astrology Ch.6 (the skill's primary textbook), including the
+#     special starting-sign rules for D2/D3/D4/D5/D7/D8/D10/D11/D16/D20/
+#     D24/D27/D30/D40/D45. Returns (sign_code, degree_within_part_scaled)
+#     where the degree is the position inside the divisional part scaled
+#     to 0-30 (the convention used by the Rust engine's divisional output).
+def varga_sign(longitude: float, factor: int):
+    lon = longitude % 360
+    sign_idx = int(lon // 30) % 12
+    deg = lon % 30
+    width = 30.0 / factor
+    seg = min(int(deg // width), factor - 1)
+    deg_in_part = (deg - seg * width) * factor
+    odd = sign_idx % 2 == 0  # Aries = odd sign (index 0)
+    movable = sign_idx % 3 == 0
+    fixed = sign_idx % 3 == 1
+    # dual = idx % 3 == 2
+    element = sign_idx % 4  # 0 fire, 1 earth, 2 air, 3 water
+
+    if factor == 2:  # Hora: Sun hora = Leo, Moon hora = Cancer (PVR 6.2.2)
+        sun_hora = (odd and seg == 0) or (not odd and seg == 1)
+        return ("Le" if sun_hora else "Cn"), deg_in_part
+    if factor == 3:  # Drekkana: same, 5th, 9th
+        start = sign_idx
+    elif factor == 4:  # Chaturthamsa: 1st, 4th, 7th, 10th
+        start = sign_idx
+        return SIGN_CODES[(start + (0, 3, 6, 9)[seg]) % 12], deg_in_part
+    elif factor == 5:  # Panchamsa odd: Ar,Aq,Sg,Ge,Li; even: Ta,Vi,Pi,Cp,Sc
+        seq = [0, 10, 8, 2, 6] if odd else [1, 5, 11, 9, 7]
+        return SIGN_CODES[seq[seg]], deg_in_part
+    elif factor == 6:  # Shashthamsa: odd from Ar, even from Li
+        start = 0 if odd else 6
+    elif factor == 7:  # Saptamsa: odd from itself, even from 7th
+        start = sign_idx if odd else (sign_idx + 6) % 12
+    elif factor == 8:  # Ashtamsa: movable Ar, fixed Sg, dual Le
+        start = 0 if movable else (8 if fixed else 4)
+    elif factor == 9:  # Navamsa: fire Ar, earth Cp, air Li, water Cn
+        start = {0: 0, 1: 9, 2: 6, 3: 3}[element]
+    elif factor == 10:  # Dasamsa: odd from itself, even from 9th
+        start = sign_idx if odd else (sign_idx + 8) % 12
+    elif factor == 11:  # Rudramsa: anti-zodiacal start counted from Ar
+        start = (-sign_idx) % 12
+    elif factor == 12:  # Dwadasamsa: from itself
+        start = sign_idx
+    elif factor == 16:  # Shodasamsa: movable Ar, fixed Le, dual Sg
+        start = 0 if movable else (4 if fixed else 8)
+    elif factor == 20:  # Vimsamsa: movable Ar, fixed Sg, dual Le
+        start = 0 if movable else (8 if fixed else 4)
+    elif factor == 24:  # Siddhamsa: odd from Le, even from Cn
+        start = 4 if odd else 3
+    elif factor == 27:  # Nakshatramsa: fire Ar, earth Cn, air Li, water Cp
+        start = {0: 0, 1: 3, 2: 6, 3: 9}[element]
+    elif factor == 30:  # Trimsamsa: fixed part-sign tables (PVR 6.2.17)
+        if odd:
+            bounds = [(0, "Ar"), (5, "Aq"), (10, "Sg"), (18, "Ge"), (25, "Li")]
+        else:
+            bounds = [(0, "Ta"), (5, "Vi"), (12, "Pi"), (20, "Cp"), (25, "Sc")]
+        chosen = bounds[0][1]
+        for lo, sc in bounds:
+            if deg >= lo:
+                chosen = sc
+        return chosen, deg_in_part
+    elif factor == 40:  # Khavedamsa: odd from Ar, even from Li
+        start = 0 if odd else 6
+    elif factor == 45:  # Akshavedamsa: movable Ar, fixed Le, dual Sg
+        start = 0 if movable else (4 if fixed else 8)
+    elif factor == 60:  # Shashtyamsa: from itself
+        start = sign_idx
+    else:
+        start = sign_idx
+    if factor == 3:
+        return SIGN_CODES[(start + (0, 4, 8)[seg]) % 12], deg_in_part
+    return SIGN_CODES[(start + seg) % 12], deg_in_part
+
+
 def tuple_to_iso_date(t) -> str:
     """PyJHora (Y, M, D[, fractional_hour]) -> ISO date or datetime-local string."""
     y, m, d = int(t[0]), int(t[1]), int(t[2])
