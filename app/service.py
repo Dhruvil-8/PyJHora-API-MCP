@@ -7,14 +7,22 @@ return values into the stable API contract shared with the Rust backend.
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import inspect
+import io
+import os
 import threading
 import time
 from functools import lru_cache
 
-from jhora import const, utils
-from jhora.panchanga import drik
+# PyJHora modules print path diagnostics to stdout at import time. Keep the
+# deployed service logs clean (warnings/errors only) unless LOG_LEVEL=DEBUG.
+_DEBUG_IMPORT = os.environ.get("LOG_LEVEL", "").upper() == "DEBUG"
+_jhora_cm = contextlib.nullcontext() if _DEBUG_IMPORT else contextlib.redirect_stdout(io.StringIO())
+with _jhora_cm:
+    from jhora import const, utils
+    from jhora.panchanga import drik
 
 from app import serializers as S
 

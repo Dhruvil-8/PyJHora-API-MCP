@@ -157,7 +157,12 @@ or call the REST endpoints from an adapter script and map responses into
   outside the lock). Identical chart requests are cached for 1 hour.
 - Per-IP rate limit (default 120/min, search 60/min; `RATE_LIMIT_PER_MIN`),
   1 MB body cap, gzip on. Set `FRONTEND_URL` secret to restrict CORS origins.
-- Birth data is never logged by this service.
+- Birth data is never logged by this service. Deployment logs are kept
+  minimal for privacy: uvicorn access logging is disabled (URLs such as
+  `/search_city?q=…` are not recorded), Python logging defaults to
+  `LOG_LEVEL=warning`, and PyJHora's import-time stdout diagnostics are
+  suppressed unless `LOG_LEVEL=DEBUG`. Only warnings/errors reach the
+  Space logs — set `LOG_LEVEL=DEBUG` in Space secrets when debugging.
 
 ## Fair use & abuse protection
 This is a **free public calculation service** (Hugging Face CPU-basic tier),

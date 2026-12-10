@@ -10,13 +10,22 @@ this service computes and serializes; interpretation belongs to the caller.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hmac
+import io
 import json
+import logging
 import os
 import time
 from pathlib import Path
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+
+# Privacy: keep deployment logs minimal (warnings/errors only by default).
+# Request bodies are never logged; uvicorn access log is disabled in the
+# Dockerfile so URLs (e.g. /search_city?q=...) are not recorded either.
+logging.basicConfig(level=os.environ.get("LOG_LEVEL", "WARNING").upper(),
+                    format="%(levelname)s %(name)s %(message)s")
 
 import anyio
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -27,7 +36,26 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field
 
-from app import photon, service
+_DEBUG_IMPORT = os.environ.get("LOG_LEVEL", "").upper() == "DEBUG"
+_jhora_cm = contextlib.nullcontext() if _DEBUG_IMPORT else contextlib.redirect_stdout(io.StringIO())
+with _jhora_cm:
+    from app import photon, service
+    # Pre-import lazily-loaded PyJHora submodules here so their import-time
+    # stdout prints (if any) are also suppressed in production logs.
+    import jhora.horoscope.chart.arudhas  # noqa: F401
+    import jhora.horoscope.chart.ashtakavarga  # noqa: F401
+    import jhora.horoscope.chart.charts  # noqa: F401
+    import jhora.horoscope.chart.dosha  # noqa: F401
+    import jhora.horoscope.chart.house  # noqa: F401
+    import jhora.horoscope.chart.sphuta  # noqa: F401
+    import jhora.horoscope.chart.strength  # noqa: F401
+    import jhora.horoscope.dhasa.graha.vimsottari  # noqa: F401
+    import jhora.horoscope.main  # noqa: F401
+    import jhora.horoscope.match.compatibility  # noqa: F401
+    import jhora.horoscope.transit.saham  # noqa: F401
+    import jhora.horoscope.transit.tajaka  # noqa: F401
+    import jhora.horoscope.transit.tajaka_yoga  # noqa: F401
+    import jhora.panchanga.eclipse  # noqa: F401
 from app import serializers as S
 
 VERSION = "0.1.0"

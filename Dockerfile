@@ -3,7 +3,8 @@ FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app \
-    PORT=7860
+    PORT=7860 \
+    LOG_LEVEL=warning
 
 WORKDIR /app
 
@@ -27,4 +28,6 @@ EXPOSE 7860
 # Single worker: PyJHora keeps ayanamsa/node settings in module globals;
 # the service layer serializes computation with a lock. Photon lookups are
 # async I/O and run outside the compute lock.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "7860", "--workers", "1", "--timeout-keep-alive", "120"]
+# --no-access-log: request lines (incl. /search_city?q=...) are not recorded.
+# --log-level warning: only warnings/errors reach the Space logs (debugging).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "7860", "--workers", "1", "--timeout-keep-alive", "120", "--no-access-log", "--log-level", "warning"]
