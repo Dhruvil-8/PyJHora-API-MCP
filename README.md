@@ -43,7 +43,7 @@ Photon (© OpenStreetMap contributors).
 | `GET /` | Health + links |
 | `GET /api/v1/capabilities` | Implemented/planned features, profiles, security notes |
 | `GET /search_city?q=&limit=` | Photon place search → lat/lon + UTC offset |
-| `POST /api/v1/chart/full` | D1 longitudes, vargas D1–D60 (with Lagna degrees), karakas, arudhas, Ashtakavarga, Vimshottari depth-3 |
+| `POST /api/v1/chart/full` | D1 longitudes, vargas D1–D60 (with Lagna degrees), karakas, arudhas, Ashtakavarga, Vimshottari depth-3, **live current transits** (`transits` module, fresh per call — omit it for a cacheable chart-only response) |
 | `POST /api/v1/chart/rasi` | D-1 with full longitudes and houses |
 | `POST /api/v1/chart/varga?division=D9` | One divisional chart |
 | `POST /api/v1/chart/dasha` | Dasha timeline by system: Vimshottari (depth 1–3), other graha dashas (Ashtottari, Yogini, conditional systems, Moola, Kaala, Karaka, Aayu…), rāśi dashas (Narayana, Sudasa, Drig, Shoola, Kalachakra, Chara…), Sudarsana |

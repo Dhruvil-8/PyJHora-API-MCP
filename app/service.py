@@ -575,10 +575,30 @@ ANNUAL_DASHAS = {
 }
 
 
-def chart_full(birth: dict, profile: dict, modules=("core", "vargas", "dasha", "ashtakavarga")):
-    key = f"full:{birth}:{profile}:{modules}"
+def _live_transits(birth: dict, profile: dict):
+    """Current-moment transits (fresh on every call; never cached)."""
+    from datetime import datetime, timezone
+
+    import swisseph as swe
+
+    now = datetime.now(timezone.utc)
+    jd_now_utc = swe.julday(now.year, now.month, now.day,
+                            now.hour + now.minute / 60 + now.second / 3600)
+    with COMPUTE_LOCK:
+        setup_profile(profile)
+        core = _transits_core(birth, profile, jd_now_utc)
+    return {**core, "live": True, "as_of_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def chart_full(birth: dict, profile: dict, modules=("core", "vargas", "dasha", "ashtakavarga", "transits")):
+    # Live transits are computed fresh per call and never cached with the chart.
+    want_transits = "transits" in modules
+    cache_modules = tuple(m for m in modules if m != "transits") or ("core",)
+    key = f"full:{birth}:{profile}:{cache_modules}"
     hit = _cache_get(key)
     if hit is not None:
+        if want_transits:
+            hit["transits"] = _live_transits(birth, profile)
         return hit
     with COMPUTE_LOCK:
         result, ctx, longs, by_name = chart_core(birth, profile)
@@ -620,7 +640,10 @@ def chart_full(birth: dict, profile: dict, modules=("core", "vargas", "dasha", "
         except Exception:
             pass
     _cache_put(key, result)
-    return copy.deepcopy(result)
+    out = copy.deepcopy(result)
+    if want_transits:
+        out["transits"] = _live_transits(birth, profile)
+    return out
 
 
 def chart_rasi(birth: dict, profile: dict):
@@ -670,46 +693,52 @@ def _dasha_dispatch(birth, profile, system, depth=2, years_completed=1):
     raise ValueError(f"Unsupported dasha system in this build: {system}. Supported: {', '.join(supported)}")
 
 
+def _transits_core(birth: dict, profile: dict, jd_t_utc: float):
+    """Transit planets at a UTC Julian day. Caller holds COMPUTE_LOCK and has
+    already run setup_profile(profile) (chart_core / transits_at do)."""
+    _dob, _tob, place, jd_birth, _jd_utc, tz_birth = _birth_context(birth)
+    asc = drik.ascendant(jd_birth, place)
+    lagna_sign = S.SIGN_CODES[int(asc[0])]
+    tropical = str(profile.get("ayanamsa", "")).lower() == "tropical"
+    node_true = str(profile.get("node_type", "Mean")).lower() == "true"
+    longs = {}
+    for name in ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]:
+        longs[name] = float(drik.sidereal_longitude(jd_t_utc, _CONST_BY_NAME[name])) % 360
+    rahu = _node_longitude(jd_t_utc, node_true, tropical)
+    longs["Rahu"], longs["Ketu"] = rahu, (rahu + 180) % 360
+    # Natal Moon sign comes from the BIRTH moment, not the transit moment.
+    natal_moon_long = float(drik.sidereal_longitude(jd_birth - tz_birth / 24.0, const._MOON)) % 360
+    moon_sign = S.SIGN_CODES[int(natal_moon_long // 30) % 12]
+    planets = []
+    for name in PLANETS:
+        sc = S.SIGN_CODES[int(longs[name] // 30)]
+        rec = {"name": name, "sign": sc, "sign_degree": round(longs[name] % 30, 6),
+               "full_degree": round(longs[name], 6),
+               "house_from_lagna": S.house_from(sc, lagna_sign),
+               "house_from_moon": S.house_from(sc, moon_sign)}
+        if name not in ("Rahu", "Ketu"):
+            spd = _speed(jd_t_utc, _CONST_BY_NAME[name], tropical)
+            if spd is not None:
+                rec["retrograde"] = spd < 0
+        planets.append(rec)
+    sat_diff = (S.SIGN_CODES.index(S.SIGN_CODES[int(longs["Saturn"] // 30)]) - S.SIGN_CODES.index(moon_sign)) % 12
+    sade = None
+    if sat_diff in (11, 0, 1):
+        phase = {11: "Phase 1: Rising", 0: "Phase 2: Peak", 1: "Phase 3: Setting"}[sat_diff]
+        sade = {"is_active": True, "phase": phase, "saturn_sign": S.SIGN_CODES[int(longs["Saturn"] // 30)],
+                "moon_sign": moon_sign}
+    return {"natal_lagna_sign": lagna_sign, "natal_moon_sign": moon_sign,
+            "transit_planets": planets, "sade_sati": sade}
+
+
 def transits_at(birth: dict, profile: dict, at_date: str, at_time: str, at_tz_hours: float):
     with COMPUTE_LOCK:
         setup_profile(profile)
-        _dob, _tob, place, jd_birth, _jd_utc, tz_birth = _birth_context(birth)
-        asc = drik.ascendant(jd_birth, place)
-        lagna_sign = S.SIGN_CODES[int(asc[0])]
         dd, mm, yyyy = [int(x) for x in at_date.split("/")]
         hh, mi = [int(x) for x in at_time.split(":")][:2]
         jd_t_local = utils.julian_day_number(drik.Date(yyyy, mm, dd), (hh, mi, 0))
-        jd_t_utc = jd_t_local - at_tz_hours / 24.0
-        ctx = {"jd_utc": jd_t_utc, "tropical": str(profile.get("ayanamsa", "")).lower() == "tropical"}
-        node_true = str(profile.get("node_type", "Mean")).lower() == "true"
-        longs = {}
-        for name in ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]:
-            longs[name] = float(drik.sidereal_longitude(jd_t_utc, _CONST_BY_NAME[name])) % 360
-        rahu = _node_longitude(jd_t_utc, node_true, ctx["tropical"])
-        longs["Rahu"], longs["Ketu"] = rahu, (rahu + 180) % 360
-        # Natal Moon sign comes from the BIRTH moment, not the transit moment.
-        natal_moon_long = float(drik.sidereal_longitude(jd_birth - tz_birth / 24.0, const._MOON)) % 360
-        moon_sign = S.SIGN_CODES[int(natal_moon_long // 30) % 12]
-        planets = []
-        for name in PLANETS:
-            sc = S.SIGN_CODES[int(longs[name] // 30)]
-            rec = {"name": name, "sign": sc, "sign_degree": round(longs[name] % 30, 6),
-                   "full_degree": round(longs[name], 6),
-                   "house_from_lagna": S.house_from(sc, lagna_sign),
-                   "house_from_moon": S.house_from(sc, moon_sign)}
-            if name not in ("Rahu", "Ketu"):
-                spd = _speed(jd_t_utc, _CONST_BY_NAME[name], ctx["tropical"])
-                if spd is not None:
-                    rec["retrograde"] = spd < 0
-            planets.append(rec)
-        sat_diff = (S.SIGN_CODES.index(S.SIGN_CODES[int(longs["Saturn"] // 30)]) - S.SIGN_CODES.index(moon_sign)) % 12
-        sade = None
-        if sat_diff in (11, 0, 1):
-            phase = {11: "Phase 1: Rising", 0: "Phase 2: Peak", 1: "Phase 3: Setting"}[sat_diff]
-            sade = {"is_active": True, "phase": phase, "saturn_sign": S.SIGN_CODES[int(longs["Saturn"] // 30)],
-                    "moon_sign": moon_sign}
-        return {"transit_date": at_date, "transit_time": at_time, "natal_lagna_sign": lagna_sign,
-                "natal_moon_sign": moon_sign, "transit_planets": planets, "sade_sati": sade}
+        core = _transits_core(birth, profile, jd_t_local - at_tz_hours / 24.0)
+        return {"transit_date": at_date, "transit_time": at_time, **core}
 
 
 def tajaka_annual(birth: dict, profile: dict, target_year: int):

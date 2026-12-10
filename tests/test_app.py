@@ -44,3 +44,6 @@ def test_full_chart_lahiri_longitudes(client):
     assert planets["Moon"]["sign"] == "Aq"
     assert abs(planets["Moon"]["full_degree"] - 306.7823) < 0.02  # Lahiri/Mean, Swiss Eph
     assert body["divisional_charts"]["D10"]["lagna"]["longitude_deg"] is not None
+    # Live transits block is included by default and carries all 9 grahas.
+    assert body["transits"]["live"] is True
+    assert len(body["transits"]["transit_planets"]) == 9

@@ -255,7 +255,8 @@ class ProfileIn(BaseModel):
 class ChartFullReq(BaseModel):
     birth_data: BirthIn
     profile: ProfileIn = ProfileIn()
-    modules: list[str] = Field(default_factory=lambda: ["core", "vargas", "dasha", "ashtakavarga"])
+    modules: list[str] = Field(default_factory=lambda: ["core", "vargas", "dasha", "ashtakavarga", "transits"],
+                               description="Include 'transits' for a live current-transits block (fresh per call, never cached); omit it for a cacheable chart-only response.")
 
 
 class DashaReq(BaseModel):
