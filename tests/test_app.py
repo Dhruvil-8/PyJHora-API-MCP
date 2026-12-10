@@ -98,3 +98,13 @@ def test_strength_and_panchanga_extensions(client):
     assert resp.status_code == 200, resp.text[:300]
     body = resp.json()
     assert body["durmuhurtam"] and body["shubha_hora"]
+
+
+def test_longevity_classification(client):
+    resp = client.post("/api/v1/chart/longevity",
+                       json={"birth_data": _BIRTH, "profile": _PROFILE})
+    assert resp.status_code == 200, resp.text[:300]
+    body = resp.json()
+    assert body["life_span_classification"]["name"] in ("Alpayu", "Madhyayu", "Poornayu")
+    for key in ("baladrishta_checks", "alpayu_checks", "madhyayu_checks"):
+        assert body[key] and all(isinstance(v, bool) for v in body[key])

@@ -189,7 +189,7 @@ def life_span_range(jd,place):
     counter = collections.Counter(_aayu_group)
     #print(counter)
     if len(counter)==1: # All three same
-        return counter.keys()[0]
+        return list(counter.keys())[0]  # local patch: dict_keys is not subscriptable on Py3
     elif len(counter)==2:# two are same
         return max(counter,key=counter.get)
     else: # all 3 are different

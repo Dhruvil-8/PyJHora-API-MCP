@@ -11,5 +11,7 @@ tzdata>=2024.1
 geocoder>=1.38,<2
 geopy>=2.4,<3
 requests>=2.32
+certifi>=2026.10.18  # floor: OSV GHSA-6q48-6c7w-9gw2 (compromised emSign intermediates bundled)
+urllib3>=2.8.0  # floor: OSV GHSA-8988-9cw3-xx77, GHSA-gh4c-6fx4-qh6g, GHSA-vxq7-64xx-v4gw
 python-dateutil>=2.8
 setuptools>=69

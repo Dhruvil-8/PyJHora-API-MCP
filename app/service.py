@@ -950,6 +950,41 @@ def next_eclipse(kind: str, at_date: str, at_time: str, lat: float, lon: float,
                 "search_from_local": f"{at_date} {at_time}", "direction": "previous" if backward else "next"}
 
 
+def longevity_block(birth: dict, profile: dict):
+    """Engine longevity classification (PyJHora prediction.longevity): lifespan
+    category + Balarishta/Alpayu/Madhyayu check booleans. Calculation data
+    only — not a lifespan or death-timing prediction."""
+    with COMPUTE_LOCK:
+        ctx_profile = setup_profile(profile)
+        _dob, _tob, place, jd_local, _jd_utc, _tz = _birth_context(birth)
+        from jhora.horoscope.prediction import longevity as lg
+
+        names = {0: "Alpayu", 1: "Madhyayu", 2: "Poornayu"}
+        out: dict = {}
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = lg.life_span_range(jd_local, place)
+            out["life_span_classification"] = {"code": int(code),
+                                                "name": names.get(int(code))}
+        except Exception as e:
+            out["life_span_classification_error"] = f"{type(e).__name__}: {e}"
+        for key, fn_name in [("baladrishta_checks", "_baladrishta_checks"),
+                             ("alpayu_checks", "_alpayu_checks"),
+                             ("madhyayu_checks", "_madhyayu_checks")]:
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    vals = getattr(lg, fn_name)(jd_local, place)
+                out[key] = [bool(v) for v in vals]
+            except Exception as e:
+                out[f"{key}_error"] = f"{type(e).__name__}: {e}"
+        out["profile"] = {k: v for k, v in ctx_profile.items() if not k.startswith("_")}
+        out["note"] = ("PyJHora longevity classification supplied as calculation data only. "
+                       "Traditional systems differ (Pindayus, Nisargika, Ashtakavarga-Ayu, "
+                       "Jaimini corrections are not computed here); never present as a "
+                       "lifespan or death-timing prediction.")
+        return out
+
+
 def bhava_chalit_chart(birth: dict, profile: dict):
     """Bhava-chalit (bhava-madhya) chart: 12 bhava spans with begin/madhya/end
     longitudes and the planets falling in each bhava (PyJHora

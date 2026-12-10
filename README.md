@@ -47,6 +47,7 @@ Photon (© OpenStreetMap contributors).
 | `POST /api/v1/chart/rasi` | D-1 with full longitudes and houses |
 | `POST /api/v1/chart/varga?division=D9` | One divisional chart |
 | `POST /api/v1/chart/bhava-chalit` | Bhava-madhya chart: 12 bhava spans (begin/madhya/end) with planets per bhava |
+| `POST /api/v1/chart/longevity` | Engine longevity classification (Alpayu/Madhyayu/Poornayu + checks) — calculation data only, not a death-timing prediction |
 | `POST /api/v1/chart/dasha` | Dasha timeline by system: Vimshottari (depth 1–3), other graha dashas (Ashtottari, Yogini, conditional systems, Moola, Kaala, Karaka, Aayu, Panchasvara, Karana Chathuraseethi, Ashtakavarga dasha, Yoga Vimsottari…), rāśi dashas (Narayana, Sudasa, Drig, Shoola, Kalachakra, Chara, Nirayana, Navamsa, Karaka Kendradi, Chakra…), Sudarsana |
 | `POST /api/v1/chart/annual-dasha` | Annual dashas: Mudda, Patyayini, Varsha Narayana, Varsha Vimsottari (`years_completed` required) |
 | `POST /api/v1/chart/strength` | Shadbala components/totals, Bhava bala, Bhava-drishti bala, Panchavargeeya/Dwadasavargeeya/Harsha bala, planet aspect-relationship matrix, Vimshopaka (Shad/Sapta/Dasa varga) |
@@ -128,6 +129,7 @@ Everything outside `jhora/` is ours (`app/`):
 2. `horoscope/main.py`: Samvatsara lookup guarded with try/except → arithmetic 60-year-cycle fallback (sankranti search can fail server-side without affecting dasha/chart results).
 3. `horoscope/main.py`: yogi/avayogi sphuṭa calls simplified to the current `sphuta.*_sphuta(dob, tob, place)` signatures.
 4. Data pruning: monthly ephemeris files (`semom*`/`seplm*`) and offline GeoNames databases excluded — verified locally that the century files (`semo_*`/`sepl_*`, tracked in Git LFS) suffice, including Horoscope init and sunrise/moonrise paths; asteroid (`seas*`) files excluded (unused).
+5. `prediction/longevity.py`: `counter.keys()[0]` → `list(counter.keys())[0]` (dict_keys is not subscriptable on Python 3 when all three āyu groups agree).
 
 ## MCP usage
 Point any MCP client at `https://dhruvil8-pyjhora.hf.space/mcp/`
@@ -135,14 +137,16 @@ Point any MCP client at `https://dhruvil8-pyjhora.hf.space/mcp/`
 surface: `calculate_full_chart`, `get_dasha_periods`, `calculate_transits`,
 `get_tajaka_annual_chart`, `get_next_eclipse`, `match_compatibility`,
 `get_panchanga`, `get_strengths`, `get_sphutas`, `get_doshas`, `get_argala`,
-`get_yogas`, `get_annual_dasha`, `search_city`.
+`get_yogas`, `get_annual_dasha`, `get_bhava_chalit_chart`, `list_eclipses`,
+`get_longevity_classification`, `search_city`.
 
 ## Samples (start here)
 Ready-to-POST request bodies live in [`samples/`](samples/) and are served at
 `GET /api/v1/samples`:
 `chart_full`, `dasha_vimshottari`, `dasha_yogini`, `dasha_narayana`,
 `annual_dasha_mudda`, `tajaka_annual`, `eclipse_solar`, `transits`,
-`panchanga`, `muhurta`, `compatibility_north`, `strength`, `bhava_chalit`.
+`panchanga`, `muhurta`, `compatibility_north`, `strength`, `bhava_chalit`,
+`longevity`.
 Example:
 ```bash
 curl -X POST https://dhruvil8-pyjhora.hf.space/api/v1/chart/full \

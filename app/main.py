@@ -209,6 +209,13 @@ async def get_bhava_chalit_chart(birth_data: dict, profile: dict | None = None) 
 
 
 @mcp.tool()
+async def get_longevity_classification(birth_data: dict, profile: dict | None = None) -> dict:
+    """Engine longevity classification (Alpayu/Madhyayu/Poornayu + Balarishta/Alpayu/Madhyayu checks).
+    Calculation data only — not a lifespan or death-timing prediction."""
+    return await _dispatch(service.longevity_block, birth_data, profile or {})
+
+
+@mcp.tool()
 async def list_eclipses(year: int, latitude: float, longitude: float,
                         timezone_offset_hours: float, place_name: str = "Custom") -> dict:
     """All solar and lunar eclipses whose maximum falls in the given year at the place."""
@@ -476,13 +483,12 @@ async def capabilities():
              "notes": "Bhava-madhya spans (begin/madhya/end) with planets per bhava via PyJHora charts._bhaava_madhya_new (D1). Natal chart/full remain whole-sign."},
             {"key": "eclipse_list", "status": "implemented", "api": "/api/v1/chart/eclipses",
              "notes": "Solar/lunar eclipses visible at the place whose maximum falls in the requested year (local circumstances)."},
+            {"key": "longevity_classification", "status": "implemented", "api": "/api/v1/chart/longevity",
+             "notes": "PyJHora longevity classification (Alpayu/Madhyayu/Poornayu + Balarishta/Alpayu/Madhyayu checks) as calculation data only — not a lifespan/death-timing prediction. Jaimini corrections are not computed (upstream marks them DO NOT USE)."},
             {"key": "samples", "status": "implemented", "api": "/api/v1/samples",
              "notes": "Ready-to-POST sample request JSON for every endpoint family."},
         ],
-        "planned": [
-            {"key": "longevity_prediction", "status": "planned", "api": None,
-             "notes": "PyJHora longevity classification (prediction/longevity.py) is intentionally not exposed; aayu dasha periods are available via /chart/dasha system=Aayu as calculation data only."},
-        ],
+        "planned": [],
         "profiles": {"ayanamsa": sorted(set(service.AYANAMSA_MAP.values())) + ["Tropical"],
                      "node_type": ["Mean", "True"], "house_system": ["WholeSign"],
                      "dasha_year": ["Sidereal365.256363004"]},
@@ -581,6 +587,11 @@ async def chart_annual_dasha(req: DashaReq):
 @app.post("/api/v1/chart/bhava-chalit")
 async def chart_bhava_chalit(req: ChartFullReq):
     return await _dispatch(lambda: service.bhava_chalit_chart(req.birth_data.as_dict(), req.profile.as_dict()))
+
+
+@app.post("/api/v1/chart/longevity")
+async def chart_longevity(req: ChartFullReq):
+    return await _dispatch(lambda: service.longevity_block(req.birth_data.as_dict(), req.profile.as_dict()))
 
 
 @app.get("/api/v1/chart/eclipses")
