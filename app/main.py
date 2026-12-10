@@ -82,8 +82,8 @@ def _run_sync(func, *args):
         raise HTTPException(status_code=422, detail=str(e)) from e
     except RuntimeError as e:
         raise HTTPException(status_code=501, detail=str(e)) from e
-    except Exception as e:  # defensive: never leak a bare 500 traceback to clients
-        raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}") from e
+    except Exception as e:  # defensive: never leak a bare 500 traceback or message to clients
+        raise HTTPException(status_code=500, detail=f"Internal error ({type(e).__name__})") from e
 
 mcp = FastMCP(
     "PyJHora",
@@ -209,17 +209,21 @@ async def search_city(query: str, limit: int = 5) -> list:
 
 
 def _compat_resolve(boy: dict, girl: dict, method: str) -> dict:
-    def resolve(side: dict):
-        if "birth_data" in side:
-            result, _ctx, _longs, by_name = service.chart_core(
-                side["birth_data"], side.get("profile") or {}, varga_factors=())
-            moon = by_name["Moon"]
-            return S.NAKSHATRAS.index(moon["nakshatra"]) + 1, int(moon["nakshatra_pada"])
-        return int(side["nakshatra_index"]), int(side["pada"])
+    # chart_core requires COMPUTE_LOCK (PyJHora ayanamsa/node settings are
+    # module globals); without it, a concurrent request could switch the
+    # profile mid-computation and corrupt this result.
+    with service.COMPUTE_LOCK:
+        def resolve(side: dict):
+            if "birth_data" in side:
+                result, _ctx, _longs, by_name = service.chart_core(
+                    side["birth_data"], side.get("profile") or {}, varga_factors=())
+                moon = by_name["Moon"]
+                return S.NAKSHATRAS.index(moon["nakshatra"]) + 1, int(moon["nakshatra_pada"])
+            return int(side["nakshatra_index"]), int(side["pada"])
 
-    b_nak, b_pada = resolve(boy)
-    g_nak, g_pada = resolve(girl)
-    return service.compatibility(b_nak, b_pada, g_nak, g_pada, method)
+        b_nak, b_pada = resolve(boy)
+        g_nak, g_pada = resolve(girl)
+        return service.compatibility(b_nak, b_pada, g_nak, g_pada, method)
 
 
 # --------------------------------------------------------------------------
@@ -372,6 +376,11 @@ async def abuse_control(request: Request, call_next):
     if any(path == p or path.startswith(p + "/") for p in _EXEMPT_PATHS):
         return await call_next(request)
     ip = request.client.host if request.client else "unknown"
+    if len(_hits) > 5000:  # prune emptied per-IP buckets so the stores stay bounded
+        for _stale in [k for k, v in _hits.items() if not v]:
+            del _hits[_stale]
+        for _stale in [k for k, v in _strikes.items() if not v]:
+            del _strikes[_stale]
     now = time.time()
     banned_until = _bans.get(ip, 0)
     if banned_until > now:

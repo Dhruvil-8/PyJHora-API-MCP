@@ -11,6 +11,7 @@ import contextlib
 import copy
 import inspect
 import io
+import json
 import os
 import threading
 import time
@@ -594,7 +595,9 @@ def chart_full(birth: dict, profile: dict, modules=("core", "vargas", "dasha", "
     # Live transits are computed fresh per call and never cached with the chart.
     want_transits = "transits" in modules
     cache_modules = tuple(m for m in modules if m != "transits") or ("core",)
-    key = f"full:{birth}:{profile}:{cache_modules}"
+    # Unambiguous composite key: JSON with sorted keys (dict-repr concatenation
+    # could collide across different payloads with crafted separator content).
+    key = "full:" + json.dumps([birth, profile, list(cache_modules)], sort_keys=True, default=str)
     hit = _cache_get(key)
     if hit is not None:
         if want_transits:
