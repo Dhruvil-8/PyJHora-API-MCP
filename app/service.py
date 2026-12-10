@@ -15,6 +15,7 @@ import json
 import os
 import threading
 import time
+from datetime import datetime, timedelta
 from functools import lru_cache
 
 # PyJHora modules print path diagnostics to stdout at import time. Keep the
@@ -343,6 +344,25 @@ def _ashtakavarga_block(positions, lagna_sign):
         if sav:
             out["sav"] = sav
             out["sav_total"] = sum(sav.values())
+        if bav:  # Sodhana (trikona + ekaadhipatya) pindas via engine module
+            try:
+                rp, gp, sp_ = ash_mod.sodhaya_pindas(binna, house_list)
+                planets7 = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]
+                out["sodhana_pindas"] = {
+                    planet: {"rasi_pinda": int(rp[i]), "graha_pinda": int(gp[i]),
+                             "sodhya_pinda": int(sp_[i])}
+                    for i, planet in enumerate(planets7)
+                    if i < len(rp) and i < len(gp) and i < len(sp_)}
+                try:
+                    sodhita = ash_mod._ekadhipatya_sodhana(
+                        ash_mod._trikona_sodhana(binna), house_list)
+                    out["sodhita_bav"] = {
+                        planet: dict(zip(S.SIGN_CODES, [int(x) for x in sodhita[i]]))
+                        for i, planet in enumerate(planets7) if i < len(sodhita)}
+                except Exception:
+                    pass
+            except Exception:
+                pass
         return out
     except Exception as e:  # pragma: no cover - defensive
         return {"error": f"{type(e).__name__}: {e}"}
@@ -442,7 +462,7 @@ def _normalize_rows(rows_raw, lord_kind, place):
         if not isinstance(r, (list, tuple)) or len(r) < 2:
             continue
         # 4-element rows: [lord1, lord2, start, extra] (narayana/kendradi style)
-        if len(r) >= 4 and isinstance(r[2], (list, tuple)) and not isinstance(r[0], (list, tuple)):
+        if len(r) >= 4 and isinstance(r[2], (list, tuple, str)) and not isinstance(r[0], (list, tuple)):
             lords = (_map_lord_token(r[0], lord_kind), _map_lord_token(r[1], lord_kind))
             start = r[2]
         elif isinstance(r[0], (list, tuple)):
@@ -454,9 +474,24 @@ def _normalize_rows(rows_raw, lord_kind, place):
         if isinstance(start, (int, float)) and float(start) > 2400000:  # Julian day
             y, m, d, fh = utils.jd_to_local(float(start), place)
             start = (y, m, d, fh)
+        elif isinstance(start, str):  # some modules return formatted date strings
+            parsed = None
+            for fmt in ("%Y-%m-%d %I:%M:%S %p", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+                try:
+                    dt = datetime.strptime(start.strip(), fmt)
+                    parsed = (dt.year, dt.month, dt.day,
+                              dt.hour + dt.minute / 60 + dt.second / 3600)
+                    break
+                except ValueError:
+                    continue
+            if parsed is None:
+                continue
+            start = parsed
         elif not (isinstance(start, (list, tuple)) and len(start) >= 3):
             continue
-        norm.append((lords, start, r[-1] if len(r) > 2 and isinstance(r[2], (int, float)) else None))
+        dur = (r[2] if len(r) > 2 and isinstance(r[2], (int, float))
+               else (r[-1] if len(r) >= 4 and isinstance(r[-1], (int, float)) else None))
+        norm.append((lords, start, dur))
     return norm
 
 
@@ -469,7 +504,7 @@ def _generic_graha_dasha(module_path, birth, profile, depth, lord_kind="planet",
         dob, tob, place, jd_local, jd_utc, tz = _birth_context(birth)
         mod = importlib.import_module(module_path)
         fn = None
-        for cand in (fn_candidates or ("get_dhasa_bhukthi", "get_dhasa_antardhasa")):
+        for cand in (fn_candidates or ("get_dhasa_bhukthi", "get_ashtaka_varga_dhasa_bhukthi", "get_dhasa_antardhasa")):
             if hasattr(mod, cand):
                 fn = getattr(mod, cand)
                 break
@@ -537,6 +572,11 @@ GRAHA_DASHAS = {
     "shattrimsa": "jhora.horoscope.dhasa.graha.shattrimsa_sama",
     "saptharishi": "jhora.horoscope.dhasa.graha.saptharishi_nakshathra",
     "rashmi": "jhora.horoscope.dhasa.graha.rashmi",
+    "panchasvara": "jhora.horoscope.dhasa.panchasvara",
+    "karana_chathuraaseethi": "jhora.horoscope.dhasa.graha.karana_chathuraaseethi_sama",
+    "karana_chathuraseethi": "jhora.horoscope.dhasa.graha.karana_chathuraaseethi_sama",
+    "ashtakavarga_dasha": "jhora.horoscope.dhasa.graha.ashtaka_varga",
+    "yoga_vimsottari": "jhora.horoscope.dhasa.graha.yoga_vimsottari",
 }
 
 # Rasi dashas: system -> (module, [entry-point candidates]); lords are SIGNS.
@@ -566,6 +606,11 @@ RASI_DASHAS = {
     "chathurvidha_utthara": ("jhora.horoscope.dhasa.raasi.chathurvidha_utthara",
                              ["get_dhasa_bhukthi", "get_dhasa_antardhasa", "chathurvidha_utthara_dhasa"]),
     "moola_rasi": ("jhora.horoscope.dhasa.raasi.moola", ["get_dhasa_bhukthi", "get_dhasa_antardhasa", "moola_dhasa"]),
+    "nirayana": ("jhora.horoscope.dhasa.raasi.nirayana", ["nirayana_shoola_dhasa_bhukthi", "nirayana_shoola_dhasa"]),
+    "navamsa": ("jhora.horoscope.dhasa.raasi.navamsa", ["get_dhasa_antardhasa"]),
+    "karaka_kendraadhi": ("jhora.horoscope.dhasa.raasi.karaka_kendraadhi",
+                          ["karaka_kendradhi_rasi_dhasa", "get_karaka_kendradhi_rasi_bhukthi"]),
+    "chakra": ("jhora.horoscope.dhasa.raasi.chakra", ["get_dhasa_antardhasa"]),
 }
 
 ANNUAL_DASHAS = {
@@ -679,8 +724,9 @@ def _dasha_dispatch(birth, profile, system, depth=2, years_completed=1):
         return vimshottari_dasha(birth, profile, depth=depth)
     if system_key in ("tribhagivimshottari", "tribhagi"):
         return vimshottari_dasha(birth, profile, depth=depth, tribhagi=True)
-    if system_key in GRAHA_DASHAS:
-        return _generic_graha_dasha(GRAHA_DASHAS[system_key], birth, profile, depth)
+    graha_norm = {_norm_system(k): v for k, v in GRAHA_DASHAS.items()}
+    if system_key in graha_norm:
+        return _generic_graha_dasha(graha_norm[system_key], birth, profile, depth)
     rasi_norm = {_norm_system(k): v for k, v in RASI_DASHAS.items()}
     if system_key in rasi_norm:
         module_path, candidates = rasi_norm[system_key]
@@ -904,6 +950,68 @@ def next_eclipse(kind: str, at_date: str, at_time: str, lat: float, lon: float,
                 "search_from_local": f"{at_date} {at_time}", "direction": "previous" if backward else "next"}
 
 
+def bhava_chalit_chart(birth: dict, profile: dict):
+    """Bhava-chalit (bhava-madhya) chart: 12 bhava spans with begin/madhya/end
+    longitudes and the planets falling in each bhava (PyJHora
+    charts._bhaava_madhya_new). Houses are numbered from the Lagna."""
+    with COMPUTE_LOCK:
+        ctx_profile = setup_profile(profile)
+        _dob, _tob, place, jd_local, _jd_utc, _tz = _birth_context(birth)
+        from jhora.horoscope.chart import charts
+
+        def _point(lon):
+            lon = float(lon) % 360
+            sc = S.SIGN_CODES[int(lon // 30) % 12]
+            return {"sign": sc, "sign_degree": round(lon % 30, 6),
+                    "longitude_deg": round(lon, 6)}
+
+        houses = []
+        for i, row in enumerate(charts._bhaava_madhya_new(jd_local, place)):
+            _br, (bs, bm, be), pls = row[0], row[1], row[2]
+            planets = []
+            for tok in pls:
+                if tok == "L":
+                    planets.append("Ascendant")
+                elif str(tok).isdigit() and int(tok) < 9:
+                    planets.append(PLANETS[int(tok)])
+                else:
+                    planets.append(str(tok))
+            houses.append({"house": i + 1, "begin": _point(bs), "madhya": _point(bm),
+                           "end": _point(be), "planets": planets})
+        return {"houses": houses,
+                "profile": {k: v for k, v in ctx_profile.items() if not k.startswith("_")},
+                "note": "Bhava-madhya spans from PyJHora; planet tokens mapped to names, 'L' = Ascendant."}
+
+
+def eclipses_in_year(year: int, lat: float, lon: float, tz_hours: float,
+                     place_name: str = "Custom"):
+    """All solar and lunar eclipses whose maximum falls in the given year,
+    found by iterating next_eclipse() from 1 January."""
+    found = []
+    for kind in ("solar", "lunar"):
+        at = datetime(int(year), 1, 1)
+        for _ in range(10):
+            res = next_eclipse(kind, at.strftime("%d/%m/%Y"), at.strftime("%H:%M"),
+                               lat, lon, tz_hours, place_name)
+            if not res.get("found"):
+                break
+            stamp = res.get("maximum_local") or res.get("start_local")
+            end_stamp = res.get("end_local") or stamp
+            try:
+                stamp_dt = datetime.fromisoformat(str(stamp)[:19])
+                end_dt = datetime.fromisoformat(str(end_stamp)[:19])
+            except Exception:
+                break
+            if stamp_dt.year == int(year):
+                found.append(res)
+            nxt = end_dt + timedelta(days=1)
+            if nxt.year > int(year):
+                break
+            at = nxt
+    found.sort(key=lambda r: r.get("maximum_local") or r.get("start_local") or "")
+    return {"year": int(year), "count": len(found), "eclipses": found}
+
+
 def compatibility(boy_nak: int, boy_pada: int, girl_nak: int, girl_pada: int, method: str = "North"):
     with COMPUTE_LOCK:
         from jhora.horoscope.match import compatibility as compat_mod
@@ -1015,6 +1123,24 @@ def panchanga_at(date_str: str, time_str: str, lat: float, lon: float, tz_hours:
             }
         except Exception as e:
             out["kaala_windows_error"] = f"{type(e).__name__}: {e}"
+        try:
+            out["durmuhurtam"] = list(drik.durmuhurtam(jd, place))
+        except Exception as e:
+            out["durmuhurtam_error"] = f"{type(e).__name__}: {e}"
+        try:
+            def _hora_name(idx):
+                try:
+                    ii = int(idx)
+                    return PLANETS[ii] if 0 <= ii < 9 else str(idx)
+                except Exception:
+                    return str(idx)
+            out["shubha_hora"] = [
+                {"planet": _hora_name(w[0]) if len(w) > 0 else None,
+                 "start": w[1] if len(w) > 1 else None,
+                 "end": w[2] if len(w) > 2 else None}
+                for w in drik.shubha_hora(jd, place)]
+        except Exception as e:
+            out["shubha_hora_error"] = f"{type(e).__name__}: {e}"
         return out
 
 
@@ -1117,6 +1243,36 @@ def strength_block(birth: dict, profile: dict):
                 out[key] = block
             except Exception as e:
                 out[f"{key}_error"] = f"{type(e).__name__}: {e}"
+        # Additional engine balas not in the Shadbala six (best-effort per item)
+        def _planet_values(raw):
+            return {PLANETS[int(k)]: round(float(v), 4)
+                    for k, v in dict(raw).items()
+                    if str(k).isdigit() and int(k) < 9 and isinstance(v, (int, float))}
+
+        for _nm, _fn in [
+            ("panchavargeeya_bala", lambda: strength.pancha_vargeeya_bala(jd_local, place)),
+            ("dwadasavargeeya_bala", lambda: strength.dwadhasa_vargeeya_bala(jd_local, place)),
+            ("harsha_bala", lambda: strength.harsha_bala(dob, tob, place)),
+        ]:
+            try:
+                out[_nm] = _planet_values(_fn())
+            except Exception as e:
+                out[f"{_nm}_error"] = f"{type(e).__name__}: {e}"
+        try:
+            bd = strength.bhava_drishti_bala(jd_local, place)
+            out["bhava_drishti_bala"] = [{"house": i + 1, "value": round(float(v), 4)}
+                                        for i, v in enumerate(bd)]
+        except Exception as e:
+            out["bhava_drishti_bala_error"] = f"{type(e).__name__}: {e}"
+        try:
+            positions = charts.rasi_chart(jd_local, place)
+            mat = strength.planet_aspect_relationship_table(positions)
+            out["aspect_relationship"] = {
+                PLANETS[i]: {PLANETS[j]: round(float(mat[i][j]), 4)
+                             for j in range(min(9, len(mat[i])))}
+                for i in range(min(9, len(mat)))}
+        except Exception as e:
+            out["aspect_relationship_error"] = f"{type(e).__name__}: {e}"
         return out
 
 

@@ -43,12 +43,13 @@ Photon (© OpenStreetMap contributors).
 | `GET /` | Health + links |
 | `GET /api/v1/capabilities` | Implemented/planned features, profiles, security notes |
 | `GET /search_city?q=&limit=` | Photon place search → lat/lon + UTC offset |
-| `POST /api/v1/chart/full` | D1 longitudes, vargas D1–D60 (with Lagna degrees), karakas, arudhas, Ashtakavarga, Vimshottari depth-3, **live current transits** (`transits` module, fresh per call — omit it for a cacheable chart-only response) |
+| `POST /api/v1/chart/full` | D1 longitudes, vargas D1–D60 (with Lagna degrees), karakas, arudhas, Ashtakavarga (BAV/SAV + Sodhana pindas), Vimshottari depth-3, **live current transits** (`transits` module, fresh per call — omit it for a cacheable chart-only response) |
 | `POST /api/v1/chart/rasi` | D-1 with full longitudes and houses |
 | `POST /api/v1/chart/varga?division=D9` | One divisional chart |
-| `POST /api/v1/chart/dasha` | Dasha timeline by system: Vimshottari (depth 1–3), other graha dashas (Ashtottari, Yogini, conditional systems, Moola, Kaala, Karaka, Aayu…), rāśi dashas (Narayana, Sudasa, Drig, Shoola, Kalachakra, Chara…), Sudarsana |
+| `POST /api/v1/chart/bhava-chalit` | Bhava-madhya chart: 12 bhava spans (begin/madhya/end) with planets per bhava |
+| `POST /api/v1/chart/dasha` | Dasha timeline by system: Vimshottari (depth 1–3), other graha dashas (Ashtottari, Yogini, conditional systems, Moola, Kaala, Karaka, Aayu, Panchasvara, Karana Chathuraseethi, Ashtakavarga dasha, Yoga Vimsottari…), rāśi dashas (Narayana, Sudasa, Drig, Shoola, Kalachakra, Chara, Nirayana, Navamsa, Karaka Kendradi, Chakra…), Sudarsana |
 | `POST /api/v1/chart/annual-dasha` | Annual dashas: Mudda, Patyayini, Varsha Narayana, Varsha Vimsottari (`years_completed` required) |
-| `POST /api/v1/chart/strength` | Shadbala components/totals, Bhava bala, Vimshopaka (Shad/Sapta/Dasa varga) |
+| `POST /api/v1/chart/strength` | Shadbala components/totals, Bhava bala, Bhava-drishti bala, Panchavargeeya/Dwadasavargeeya/Harsha bala, planet aspect-relationship matrix, Vimshopaka (Shad/Sapta/Dasa varga) |
 | `POST /api/v1/chart/sphutas` | Sphuta points (Beeja, Kshetra, Prana, Tri, Yogi, …) |
 | `POST /api/v1/chart/doshas` | Engine dosha flags (Kala Sarpa, Manglik, Pitru, Guru Chandala, Kalathra, Ghata, Shrapit, Ganda Moola) |
 | `POST /api/v1/chart/argala` | Jaimini argala / virodhargala per house |
@@ -56,7 +57,8 @@ Photon (© OpenStreetMap contributors).
 | `POST /calculate_transits` | Transits at a moment: signs, degrees, houses from Lagna/Moon, Sade Sati phase |
 | `POST /api/v1/chart/tajaka` | Annual (Varshaphal) chart, lord-of-year, numeric Sahams, detected Tajaka yogas |
 | `POST /api/v1/chart/eclipse` | Next/previous solar/lunar eclipse from a moment/place |
-| `POST /api/v1/chart/panchanga` · `/muhurta` | Tithi/nakshatra/yoga/karana, sunrise/sunset/moonrise/moonset, lunar month, Samvatsara, Abhijit, Rāhu/Yama/Gulika windows |
+| `GET /api/v1/chart/eclipses?year=2026&lat=&lon=&timezone_offset_hours=` | All eclipses visible at the place with maximum in that year |
+| `POST /api/v1/chart/panchanga` · `/muhurta` | Tithi/nakshatra/yoga/karana, sunrise/sunset/moonrise/moonset, lunar month, Samvatsara, Abhijit, Rāhu/Yama/Gulika windows, Durmuhurta + Shubha Hora windows |
 | `POST /api/v1/match/compatibility` | Ashtakoota (North scores) / South porutham flags — **confirm boy/girl mapping with the user first** |
 | `GET /api/v1/samples` · `/api/v1/samples/{name}` | Ready-to-POST sample JSON payloads (see `samples/` in this repo) |
 
@@ -72,7 +74,8 @@ Photon (© OpenStreetMap contributors).
 Ayanamsas: Lahiri, Raman, KP, TrueChitra, Yukteshwar, PushyaPaksha,
 SS_Citra, Fagan, SuryaSiddhanta, Tropical. Nodes: Mean or True (verified
 against direct Swiss Ephemeris node calculations — PyJHora's internal node
-flag is not relied upon). Houses: WholeSign (bhava-chalit planned).
+flag is not relied upon). Houses: WholeSign for natal charts; bhava-madhya
+spans via `/api/v1/chart/bhava-chalit`.
 
 ## What we used from PyJHora
 
@@ -101,7 +104,7 @@ calculation-only by design).
 
 ## What we built (this wrapper project)
 
-Everything outside `jhora/` is ours (`app/`, by Dhruvil-8):
+Everything outside `jhora/` is ours (`app/`):
 
 - **`app/service.py`** — locked compute layer over PyJHora's global settings:
   profile setup (ayanāṁśa/node verified against direct Swiss calculations),
@@ -139,7 +142,7 @@ Ready-to-POST request bodies live in [`samples/`](samples/) and are served at
 `GET /api/v1/samples`:
 `chart_full`, `dasha_vimshottari`, `dasha_yogini`, `dasha_narayana`,
 `annual_dasha_mudda`, `tajaka_annual`, `eclipse_solar`, `transits`,
-`panchanga`, `muhurta`, `compatibility_north`, `strength`.
+`panchanga`, `muhurta`, `compatibility_north`, `strength`, `bhava_chalit`.
 Example:
 ```bash
 curl -X POST https://dhruvil8-pyjhora.hf.space/api/v1/chart/full \

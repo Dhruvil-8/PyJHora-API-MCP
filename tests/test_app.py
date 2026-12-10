@@ -47,3 +47,54 @@ def test_full_chart_lahiri_longitudes(client):
     # Live transits block is included by default and carries all 9 grahas.
     assert body["transits"]["live"] is True
     assert len(body["transits"]["transit_planets"]) == 9
+    # Sodhana (trikona + ekaadhipatya) pindas ride along with Ashtakavarga.
+    sod = body["ashtakavarga"]["sodhana_pindas"]["Sun"]
+    assert sod["sodhya_pinda"] == sod["rasi_pinda"] + sod["graha_pinda"]
+    assert "sodhita_bav" in body["ashtakavarga"]
+
+
+_BIRTH = {"date": "01/01/1990", "time": "12:34", "city": "Delhi",
+          "lat": 28.6139, "lon": 77.209, "timezone_offset_hours": 5.5}
+_PROFILE = {"ayanamsa": "Lahiri", "node_type": "Mean", "house_system": "WholeSign",
+            "dasha_year": "Sidereal365.256363004"}
+
+
+def test_extended_dasha_systems(client):
+    for system in ["Panchasvara", "Karana Chathuraseethi", "Ashtakavarga Dasha",
+                   "Yoga Vimsottari", "Nirayana", "Navamsa", "Karaka Kendraadhi", "Chakra"]:
+        resp = client.post("/api/v1/chart/dasha", json={
+            "birth_data": _BIRTH, "profile": _PROFILE, "system": system, "level": 1})
+        assert resp.status_code == 200, (system, resp.text[:300])
+        assert len(resp.json()["periods"]) > 0, system
+
+
+def test_bhava_chalit_and_eclipse_list(client):
+    resp = client.post("/api/v1/chart/bhava-chalit",
+                       json={"birth_data": _BIRTH, "profile": _PROFILE})
+    assert resp.status_code == 200, resp.text[:300]
+    houses = resp.json()["houses"]
+    assert len(houses) == 12
+    assert sum(h["planets"].count("Ascendant") for h in houses) == 1
+    resp = client.get("/api/v1/chart/eclipses", params={
+        "year": 2026, "lat": 28.6139, "lon": 77.209, "timezone_offset_hours": 5.5})
+    assert resp.status_code == 200, resp.text[:300]
+    body = resp.json()
+    # Delhi 2026: two lunar eclipses visible, no solar (next visible solar is 2027).
+    assert body["count"] == 2
+    assert {e["kind"] for e in body["eclipses"]} == {"lunar"}
+
+
+def test_strength_and_panchanga_extensions(client):
+    resp = client.post("/api/v1/chart/strength",
+                       json={"birth_data": _BIRTH, "profile": _PROFILE})
+    assert resp.status_code == 200, resp.text[:300]
+    body = resp.json()
+    for key in ("panchavargeeya_bala", "dwadasavargeeya_bala", "harsha_bala",
+                "bhava_drishti_bala", "aspect_relationship"):
+        assert key in body, key
+    resp = client.post("/api/v1/chart/panchanga", json={
+        "date": "01/01/2026", "time": "12:00", "lat": 28.6139, "lon": 77.209,
+        "timezone_offset_hours": 5.5})
+    assert resp.status_code == 200, resp.text[:300]
+    body = resp.json()
+    assert body["durmuhurtam"] and body["shubha_hora"]

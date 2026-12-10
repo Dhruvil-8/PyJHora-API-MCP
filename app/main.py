@@ -203,6 +203,20 @@ async def get_annual_dasha(birth_data: dict, system: str, years_completed: int =
 
 
 @mcp.tool()
+async def get_bhava_chalit_chart(birth_data: dict, profile: dict | None = None) -> dict:
+    """Bhava-chalit chart: 12 bhava-madhya spans (begin/madhya/end longitudes) with planets per bhava."""
+    return await _dispatch(service.bhava_chalit_chart, birth_data, profile or {})
+
+
+@mcp.tool()
+async def list_eclipses(year: int, latitude: float, longitude: float,
+                        timezone_offset_hours: float, place_name: str = "Custom") -> dict:
+    """All solar and lunar eclipses whose maximum falls in the given year at the place."""
+    return await _dispatch(service.eclipses_in_year, int(year), float(latitude), float(longitude),
+                           float(timezone_offset_hours), place_name)
+
+
+@mcp.tool()
 async def search_city(query: str, limit: int = 5) -> list:
     """Place search via Photon (OpenStreetMap): returns name, lat, lon, timezone offset hours."""
     return await photon.search_city(query, limit)
@@ -457,13 +471,15 @@ async def capabilities():
             {"key": "yogas", "status": "implemented", "api": "/api/v1/chart/yogas",
              "notes": "Engine yoga identifications from the PyJHora catalogue (verify against placements before interpreting)."},
             {"key": "advanced_dashas", "status": "implemented", "api": "/api/v1/chart/dasha, /api/v1/chart/annual-dasha",
-             "notes": "Graha dashas (Ashtottari, Yogini, conditional systems, Moola, Kaala, Karaka, Aayu, ...) and rasi dashas (Narayana, Sudasa, Drig, Shoola, Kalachakra, Chara, Kendradi, ...) via generic module adapters; annual Mudda/Patyayini/Varsha dashas via Horoscope wrappers. Per-system depth/serializer support varies - see endpoint errors."},
+             "notes": "Graha dashas (Ashtottari, Yogini, conditional systems, Moola, Kaala, Karaka, Aayu, Panchasvara, Karana Chathuraseethi, Ashtakavarga dasha, Yoga Vimsottari, ...) and rasi dashas (Narayana, Sudasa, Drig, Shoola, Kalachakra, Chara, Kendradi, Nirayana, Navamsa, Karaka Kendradi, Chakra, ...) via generic module adapters; annual Mudda/Patyayini/Varsha dashas via Horoscope wrappers. Per-system depth/serializer support varies - see endpoint errors."},
+            {"key": "bhava_chalit", "status": "implemented", "api": "/api/v1/chart/bhava-chalit",
+             "notes": "Bhava-madhya spans (begin/madhya/end) with planets per bhava via PyJHora charts._bhaava_madhya_new (D1). Natal chart/full remain whole-sign."},
+            {"key": "eclipse_list", "status": "implemented", "api": "/api/v1/chart/eclipses",
+             "notes": "Solar/lunar eclipses visible at the place whose maximum falls in the requested year (local circumstances)."},
             {"key": "samples", "status": "implemented", "api": "/api/v1/samples",
              "notes": "Ready-to-POST sample request JSON for every endpoint family."},
         ],
         "planned": [
-            {"key": "bhava_chalit", "status": "planned", "api": None,
-             "notes": "Bhava-madhya/Sripati house methods via PyJHora Horoscope class; whole-sign is the current contract."},
             {"key": "longevity_prediction", "status": "planned", "api": None,
              "notes": "PyJHora longevity classification (prediction/longevity.py) is intentionally not exposed; aayu dasha periods are available via /chart/dasha system=Aayu as calculation data only."},
         ],
@@ -560,6 +576,19 @@ async def chart_yogas(req: ChartFullReq):
 async def chart_annual_dasha(req: DashaReq):
     return await _dispatch(lambda: service.annual_dasha(req.birth_data.as_dict(), req.profile.as_dict(),
                                                         req.system, req.years_completed))
+
+
+@app.post("/api/v1/chart/bhava-chalit")
+async def chart_bhava_chalit(req: ChartFullReq):
+    return await _dispatch(lambda: service.bhava_chalit_chart(req.birth_data.as_dict(), req.profile.as_dict()))
+
+
+@app.get("/api/v1/chart/eclipses")
+async def chart_eclipses(year: int = Query(ge=1800, le=2600), lat: float = Query(ge=-90, le=90),
+                         lon: float = Query(ge=-180, le=180),
+                         timezone_offset_hours: float = Query(ge=-12, le=14),
+                         place_name: str = "Custom"):
+    return await _dispatch(service.eclipses_in_year, year, lat, lon, timezone_offset_hours, place_name)
 
 
 _SAMPLES_DIR = Path(__file__).resolve().parent.parent / "samples"
