@@ -1,0 +1,18 @@
+{
+  "birth_data": {
+    "date": "01/01/1990",
+    "time": "12:34",
+    "city": "New Delhi",
+    "lat": 28.6139,
+    "lon": 77.209,
+    "timezone_offset_hours": 5.5
+  },
+  "profile": {
+    "ayanamsa": "Lahiri",
+    "node_type": "Mean",
+    "house_system": "WholeSign",
+    "dasha_year": "Sidereal365.256363004"
+  },
+  "system": "Yogini",
+  "level": 2
+}
