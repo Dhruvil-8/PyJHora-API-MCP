@@ -521,7 +521,8 @@ def _generic_graha_dasha(module_path, birth, profile, depth, lord_kind="planet",
         dob, tob, place, jd_local, jd_utc, tz = _birth_context(birth)
         mod = importlib.import_module(module_path)
         fn = None
-        for cand in (fn_candidates or ("get_dhasa_bhukthi", "get_ashtaka_varga_dhasa_bhukthi", "get_dhasa_antardhasa")):
+        for cand in (fn_candidates or ("get_dhasa_bhukthi", "get_rashmi_dhasa_bhukthi",
+                                      "get_ashtaka_varga_dhasa_bhukthi", "get_dhasa_antardhasa")):
             if hasattr(mod, cand):
                 fn = getattr(mod, cand)
                 break
