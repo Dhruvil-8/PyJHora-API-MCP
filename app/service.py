@@ -237,6 +237,20 @@ def chart_core(birth: dict, profile: dict, varga_factors=ALL_VARGAS):
         houses.append({"number": i + 1, "sign": sc, "lord": S.SIGN_LORD[sc],
                        "occupants": [p["name"] for p in planets if p["sign"] == sc]})
 
+    # Upagraha longitudes (Maandi/Gulika) via engine drik functions.
+    upagrahas = {}
+    for _up_name, _up_fn in [("Maandi", "maandi_longitude"), ("Gulika", "gulika_longitude")]:
+        try:
+            _v = getattr(drik, _up_fn)(dob, tob, place)
+            _sc = S.SIGN_CODES[int(_v[0]) % 12]
+            _lon = S.longitude_of(_sc, float(_v[1]) % 30)
+            _nak, _pada = S.nakshatra_pada(_lon)
+            upagrahas[_up_name] = {"sign": _sc, "sign_degree": round(float(_v[1]) % 30, 6),
+                                   "longitude_deg": round(_lon, 6), "nakshatra": _nak,
+                                   "nakshatra_pada": _pada, "house": S.house_from(_sc, lagna_sign)}
+        except Exception:
+            pass
+
     result = {
         "profile": {k: v for k, v in ctx_profile.items() if not k.startswith("_")},
         "birth_date": birth["date"], "birth_time": birth["time"],
@@ -245,6 +259,7 @@ def chart_core(birth: dict, profile: dict, varga_factors=ALL_VARGAS):
                       "sign_degree": round(lagna_deg, 6),
                       "nakshatra": S.NAKSHATRAS[(int(asc[2]) - 1) % 27] if len(asc) > 2 else None},
         "planetary_table": planets,
+        "upagrahas": upagrahas,
         "houses": houses,
         "divisional_charts": vargas,
     }
@@ -371,7 +386,9 @@ def _ashtakavarga_block(positions, lagna_sign):
 def _special_lagnas(jd, place, lagna_sign, arudhas, karakamsha_sign):
     out = {}
     for key, fn_name in [("HL", "hora_lagna"), ("GL", "ghati_lagna"), ("SL", "sree_lagna"),
-                         ("IL", "indu_lagna"), ("BL", "bhava_lagna")]:
+                         ("IL", "indu_lagna"), ("BL", "bhava_lagna"),
+                         ("VL", "vighati_lagna"), ("PP", "pranapada_lagna"),
+                         ("BBL", "bhrigu_bindhu_lagna")]:
         fn = getattr(drik, fn_name, None)
         if fn is None:
             continue
@@ -673,6 +690,19 @@ def chart_full(birth: dict, profile: dict, modules=("core", "vargas", "dasha", "
                 "chara_karakas": karakas,
                 "special_lagnas": _special_lagnas(ctx["jd_local"], ctx["place"], lagna_sign, arudhas, karakamsa_sign),
             }
+            try:  # Varnada lagnas per house (V1 = single Varnada Lagna, keyed VaL)
+                from jhora.horoscope.chart import charts as _charts_mod
+
+                _vdmap = {}
+                for _vn, _vv in _charts_mod.varnada_lagna_longitudes(ctx["dob"], ctx["tob"], ctx["place"]):
+                    _sc = S.SIGN_CODES[int(_vv[0]) % 12]
+                    _vdmap[_vn] = {"sign": _sc, "sign_degree": round(float(_vv[1]) % 30, 6),
+                                   "longitude_deg": round(S.longitude_of(_sc, float(_vv[1]) % 30), 6)}
+                result["jaimini"]["varnada_lagnas"] = _vdmap
+                if "V1" in _vdmap:
+                    result["jaimini"]["special_lagnas"]["VaL"] = _vdmap["V1"]
+            except Exception:
+                pass
         if "dasha" in modules:
             result["vimshottari_timeline"] = vimshottari_dasha(birth, profile, depth=3)["periods"]
         # panchanga essentials (engine values)
@@ -1076,6 +1106,49 @@ def compatibility(boy_nak: int, boy_pada: int, girl_nak: int, girl_pada: int, me
                                              "rajju": bool(scores[11]), "sthree_dheerga": bool(scores[12])}}
 
 
+def _north_choghadiya(jd, place):
+    """North Indian Choghadiya: daytime (sunrise->sunset) and nighttime
+    (sunset->next sunrise) each divided into 8 segments cycling
+    Amrit-Kaal-Shubh-Rog-Char-Udveg-Labh, with weekday start tables.
+    Caller must hold COMPUTE_LOCK (setup_profile already applied)."""
+    seq = ["Amrit", "Kaal", "Shubh", "Rog", "Char", "Udveg", "Labh"]
+    day_start = {0: 4, 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5}    # Sun..Sat
+    night_start = {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6}  # Sun..Sat
+
+    def _fmt(jd_val):
+        _y, _m, _d, fh = utils.jd_to_gregorian(jd_val)
+        return utils.to_dms(fh)
+
+    def _windows(t0, t1, start_idx):
+        step = (t1 - t0) / 8
+        wins = [{"name": seq[(start_idx + i) % 7], "start": _fmt(t0 + i * step),
+                 "end": _fmt(t0 + (i + 1) * step)} for i in range(8)]
+        return wins, step
+
+    srise = drik.sunrise(jd, place)
+    sset = drik.sunset(jd, place)
+    vaara = int(drik.vaara(jd, place))
+    day, day_step = _windows(srise[2], sset[2], day_start[vaara])
+    nsrise = drik.sunrise(jd + 1, place)
+    night, night_step = _windows(sset[2], nsrise[2], night_start[vaara])
+    current = None
+    if srise[2] <= jd < sset[2]:
+        idx = min(7, int((jd - srise[2]) / day_step)) if day_step > 0 else 0
+        current = {"period": "day", **day[idx]}
+    elif jd >= sset[2]:
+        idx = min(7, int((jd - sset[2]) / night_step)) if night_step > 0 else 0
+        current = {"period": "night", **night[idx]}
+    else:  # before today's sunrise: previous night's segment
+        pset = drik.sunset(jd - 1, place)
+        p_step = (srise[2] - pset[2]) / 8
+        idx = min(7, int((jd - pset[2]) / p_step)) if p_step > 0 else 7
+        p_vaara = int(drik.vaara(jd - 1, place))
+        current = {"period": "night",
+                   "name": seq[(night_start[p_vaara] + idx) % 7]}
+    return {"convention": "North Indian Choghadiya (8 segments per day/night; Amrit-Kaal-Shubh-Rog-Char-Udveg-Labh cycle)",
+            "day": day, "night": night, "current": current}
+
+
 def panchanga_at(date_str: str, time_str: str, lat: float, lon: float, tz_hours: float, place_name: str = "Custom"):
     with COMPUTE_LOCK:
         setup_profile({"ayanamsa": "Lahiri", "node_type": "Mean"})
@@ -1176,6 +1249,31 @@ def panchanga_at(date_str: str, time_str: str, lat: float, lon: float, tz_hours:
                 for w in drik.shubha_hora(jd, place)]
         except Exception as e:
             out["shubha_hora_error"] = f"{type(e).__name__}: {e}"
+        try:  # Gauri Choghadiya (engine tables, South Indian variant)
+            _types = {}
+            for _entry in getattr(const, "gauri_choghadiya_types", []):
+                _i, _rest = str(_entry).split(":", 1)
+                _types[int(_i)] = {
+                    "name": _rest.split("(")[0].strip(),
+                    "quality": _rest[_rest.find("("):].strip("()") if "(" in _rest else "",
+                }
+
+            def _conv(e):
+                return {"type_index": int(e[0]), **_types.get(int(e[0]), {}),
+                        "start": e[1], "end": e[2]}
+
+            _gc = drik.gauri_choghadiya(jd, place)
+            out["gauri_choghadiya"] = {
+                "convention": "Gauri Choghadiya (engine gauri tables)",
+                "day": [_conv(e) for e in _gc[:8]],
+                "night": [_conv(e) for e in _gc[8:16]],
+            }
+        except Exception as e:
+            out["gauri_choghadiya_error"] = f"{type(e).__name__}: {e}"
+        try:  # North Indian Choghadiya (wrapper implementation, labeled convention)
+            out["choghadiya"] = _north_choghadiya(jd, place)
+        except Exception as e:
+            out["choghadiya_error"] = f"{type(e).__name__}: {e}"
         return out
 
 

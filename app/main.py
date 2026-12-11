@@ -454,7 +454,7 @@ async def capabilities():
         ],
         "implemented": [
             {"key": "birth_chart_core", "status": "implemented", "api": "/api/v1/chart/full, /api/v1/chart/rasi, /api/v1/chart/varga",
-             "notes": "Sidereal longitudes via Swiss Ephemeris, whole-sign houses, D1-D60 with Lagna degrees per varga."},
+             "notes": "Sidereal longitudes via Swiss Ephemeris, whole-sign houses, D1-D60 with Lagna degrees per varga. Includes Maandi/Gulika upagrahas and extended special lagnas (Vighati, Varnada, Pranapada, Bhrigu Bindu)."},
             {"key": "vimshottari_dasha", "status": "implemented", "api": "/api/v1/chart/dasha",
              "notes": "Mahadasha/antardasha/pratyantardasha (depth 1-3). Other graha systems best-effort via module adapters."},
             {"key": "tajaka", "status": "implemented", "api": "/api/v1/chart/tajaka",
@@ -462,7 +462,7 @@ async def capabilities():
             {"key": "eclipse", "status": "implemented", "api": "/api/v1/chart/eclipse",
              "notes": "Next/previous solar/lunar eclipse circumstances from the search moment/place."},
             {"key": "panchanga", "status": "implemented", "api": "/api/v1/chart/panchanga",
-             "notes": "Tithi, nakshatra, yoga, karana (raw), sunrise/sunset, Abhijit."},
+             "notes": "Tithi, nakshatra, yoga, karana (raw), sunrise/sunset, Abhijit, Gauri Choghadiya (engine) + North Indian Choghadiya windows."},
             {"key": "transits", "status": "implemented", "api": "/calculate_transits",
              "notes": "Transit signs/degrees with houses from natal Lagna and Moon; Sade Sati phase label."},
             {"key": "compatibility", "status": "implemented", "api": "/api/v1/match/compatibility",

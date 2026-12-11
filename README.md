@@ -43,7 +43,7 @@ Photon (© OpenStreetMap contributors).
 | `GET /` | Health + links |
 | `GET /api/v1/capabilities` | Implemented/planned features, profiles, security notes |
 | `GET /search_city?q=&limit=` | Photon place search → lat/lon + UTC offset |
-| `POST /api/v1/chart/full` | D1 longitudes, vargas D1–D60 (with Lagna degrees), karakas, arudhas, Ashtakavarga (BAV/SAV + Sodhana pindas), Vimshottari depth-3, **live current transits** (`transits` module, fresh per call — omit it for a cacheable chart-only response) |
+| `POST /api/v1/chart/full` | D1 longitudes, vargas D1–D60 (with Lagna degrees), karakas, arudhas, Ashtakavarga (BAV/SAV + Sodhana pindas + Maandi/Gulika upagrahas), Vimshottari depth-3, **live current transits** (`transits` module, fresh per call — omit it for a cacheable chart-only response) |
 | `POST /api/v1/chart/rasi` | D-1 with full longitudes and houses |
 | `POST /api/v1/chart/varga?division=D9` | One divisional chart |
 | `POST /api/v1/chart/bhava-chalit` | Bhava-madhya chart: 12 bhava spans (begin/madhya/end) with planets per bhava |
@@ -59,7 +59,7 @@ Photon (© OpenStreetMap contributors).
 | `POST /api/v1/chart/tajaka` | Annual (Varshaphal) chart, lord-of-year, numeric Sahams, detected Tajaka yogas |
 | `POST /api/v1/chart/eclipse` | Next/previous solar/lunar eclipse from a moment/place |
 | `GET /api/v1/chart/eclipses?year=2026&lat=&lon=&timezone_offset_hours=` | All eclipses visible at the place with maximum in that year |
-| `POST /api/v1/chart/panchanga` · `/muhurta` | Tithi/nakshatra/yoga/karana, sunrise/sunset/moonrise/moonset, lunar month, Samvatsara, Abhijit, Rāhu/Yama/Gulika windows, Durmuhurta + Shubha Hora windows |
+| `POST /api/v1/chart/panchanga` · `/muhurta` | Tithi/nakshatra/yoga/karana, sunrise/sunset/moonrise/moonset, lunar month, Samvatsara, Abhijit, Rāhu/Yama/Gulika windows, Durmuhurta + Shubha Hora windows, Gauri + North Choghadiya |
 | `POST /api/v1/match/compatibility` | Ashtakoota (North scores) / South porutham flags — **confirm boy/girl mapping with the user first** |
 | `GET /api/v1/samples` · `/api/v1/samples/{name}` | Ready-to-POST sample JSON payloads (see `samples/` in this repo) |
 

@@ -51,6 +51,11 @@ def test_full_chart_lahiri_longitudes(client):
     sod = body["ashtakavarga"]["sodhana_pindas"]["Sun"]
     assert sod["sodhya_pinda"] == sod["rasi_pinda"] + sod["graha_pinda"]
     assert "sodhita_bav" in body["ashtakavarga"]
+    # Upagrahas + extended special lagnas (Vighati/Pranapada/Bhrigu/Varnada).
+    assert body["upagrahas"]["Maandi"]["sign"] == "Ar"
+    for _k in ("VL", "PP", "BBL", "VaL"):
+        assert _k in body["jaimini"]["special_lagnas"], _k
+    assert len(body["jaimini"]["varnada_lagnas"]) == 12
 
 
 _BIRTH = {"date": "01/01/1990", "time": "12:34", "city": "Delhi",
@@ -98,6 +103,9 @@ def test_strength_and_panchanga_extensions(client):
     assert resp.status_code == 200, resp.text[:300]
     body = resp.json()
     assert body["durmuhurtam"] and body["shubha_hora"]
+    assert len(body["choghadiya"]["day"]) == 8 and len(body["choghadiya"]["night"]) == 8
+    assert body["choghadiya"]["current"] is not None
+    assert len(body["gauri_choghadiya"]["day"]) == 8 and len(body["gauri_choghadiya"]["night"]) == 8
 
 
 def test_longevity_classification(client):
