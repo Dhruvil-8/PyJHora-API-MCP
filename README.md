@@ -1,20 +1,9 @@
----
-title: PyJHora API + MCP
-emoji: 🕉️
-colorFrom: yellow
-colorTo: red
-sdk: docker
-app_port: 7860
-license: agpl-3.0
-pinned: false
----
-
 # PyJHora API + MCP (headless)
 
 A headless calculation service built on **PyJHora** (Jagannatha Hora logic,
 Swiss Ephemeris). It exposes the full PyJHora calculation surface as:
 
-- **REST API** at `/api/v1/*` (OpenAPI docs at `/docs`) — anyone can call it.
+- **REST API** at `/api/v1/*` (OpenAPI docs at `/docs`).
 - **MCP server** at `/mcp` (streamable HTTP) — for AI agent runtimes and the
   `vedic-jyotish` skill.
 
@@ -31,7 +20,7 @@ source files retain their copyright headers. PyJHora itself is based on
 P.V.R. Narasimha Rao's book *Vedic Astrology: An Integrated Approach* and the
 Jagannatha Hora software — all credit for that foundational work is his.
 
-This Space is a modified, headless redistribution of PyJHora with an added
+This is a modified, headless redistribution of PyJHora with an added
 API/MCP wrapper (`app/`, by Dhruvil-8). Swiss Ephemeris data files are inside
 `jhora/data/ephe/` under the Swiss Ephemeris license terms. Place search uses
 Photon (© OpenStreetMap contributors).
@@ -121,8 +110,10 @@ Everything outside `jhora/` is ours (`app/`):
   semaphore with queue timeout, 1 MB body cap, optional API-key gate.
 - **`samples/*.json`** — ready-to-POST request payloads for every endpoint
   family (also served at `GET /api/v1/samples`).
-- **`Dockerfile`**, **`tests/`**, **`scripts/smoke_test.py`** — single-worker
-  slim deployment (port 7860) and local verification.
+- **`Dockerfile`**, **`tests/`**, **`scripts/smoke_test.py`**,
+  **`scripts/test_all_endpoints.py`** — single-worker slim deployment
+  (port 7860) and local verification (the latter tests every REST route
+  and MCP tool).
 
 ### Local modifications to the bundled PyJHora copy
 1. `horoscope/main.py`: `drik.vaara(jd)` → `drik.vaara(jd, place)` (upstream call crashes in this version).
@@ -132,8 +123,9 @@ Everything outside `jhora/` is ours (`app/`):
 5. `prediction/longevity.py`: `counter.keys()[0]` → `list(counter.keys())[0]` (dict_keys is not subscriptable on Python 3 when all three āyu groups agree).
 
 ## MCP usage
-Point any MCP client at `https://dhruvil8-pyjhora.hf.space/mcp/`
-(trailing slash is canonical; `/mcp` redirects there). Tools mirror the REST
+Run the server locally (see Development below), then point any MCP client
+at `http://localhost:7860/mcp/` (trailing slash is canonical; `/mcp`
+redirects there). Tools mirror the REST
 surface: `calculate_full_chart`, `get_dasha_periods`, `calculate_transits`,
 `get_tajaka_annual_chart`, `get_next_eclipse`, `match_compatibility`,
 `get_panchanga`, `get_strengths`, `get_sphutas`, `get_doshas`, `get_argala`,
@@ -149,7 +141,7 @@ Ready-to-POST request bodies live in [`samples/`](samples/) and are served at
 `longevity`.
 Example:
 ```bash
-curl -X POST https://dhruvil8-pyjhora.hf.space/api/v1/chart/full \
+curl -X POST http://localhost:7860/api/v1/chart/full \
   -H 'Content-Type: application/json' \
   -d @samples/chart_full.json
 ```
@@ -170,7 +162,7 @@ or call the REST endpoints from an adapter script and map responses into
   `/search_city?q=…` are not recorded), Python logging defaults to
   `LOG_LEVEL=warning`, and PyJHora's import-time stdout diagnostics are
   suppressed unless `LOG_LEVEL=DEBUG`. Only warnings/errors reach the
-  Space logs — set `LOG_LEVEL=DEBUG` in Space secrets when debugging.
+  logs — set `LOG_LEVEL=DEBUG` in the environment when debugging.
 
 ## Development
 ```bash
