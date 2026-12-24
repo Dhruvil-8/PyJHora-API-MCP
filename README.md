@@ -1,5 +1,7 @@
 # PyJHora API + MCP (headless)
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/dhruvil-8-pyjhora-api-mcp-9wfytu?v=9259144a7de21c1bceb241cb1a53c5cc)](https://m8ven.ai/mcp/dhruvil-8-pyjhora-api-mcp-9wfytu?s=readme)
+
 A headless calculation service built on **PyJHora** (Jagannatha Hora logic,
 Swiss Ephemeris). It exposes the full PyJHora calculation surface as:
 
